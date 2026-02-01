@@ -82,8 +82,8 @@ def main():
         # Camera
         cam_move = input_router.get_camera_movement()
         theta += cam_move[0] * 100.0 * delta_time
-        phi += cam_move[1] * 100.0 * delta_time
-        phi = max(-89.9, min(89.9, phi))
+        phi -= cam_move[1] * 100.0 * delta_time # Negate Y for natural "Up is Up"
+        # No clamp on phi to allow unlimited vertical rotation
         
         # Zoom
         radius += input_router.get_zoom() * 5.0 * delta_time
@@ -165,13 +165,14 @@ def main():
         z = radius * np.cos(np.radians(phi)) * np.cos(np.radians(theta))
         view_pos = (x, y, z)
         
-        m_view = Matrix44.look_at(view_pos, (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+        # Determine Up vector to allow crossing poles without flipping glitches
+        up_y = 1.0 if np.cos(np.radians(phi)) >= 0 else -1.0
+        m_view = Matrix44.look_at(view_pos, (0.0, 0.0, 0.0), (0.0, up_y, 0.0))
         m_proj = Matrix44.perspective_projection(45.0, win_size[0] / win_size[1], 0.1, 100.0)
         
         prog['m_proj'].write(m_proj.astype('f4'))
         prog['m_view'].write(m_view.astype('f4'))
         prog['view_pos'].value = view_pos
-        prog['u_time'].value = pygame.time.get_ticks() / 1000.0
         
         cube_mesh.render()
         

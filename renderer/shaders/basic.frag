@@ -9,15 +9,14 @@ out vec4 f_color;
 
 uniform vec3 light_pos;
 uniform vec3 view_pos;
-uniform float u_time;
 
 void main() {
     vec3 color = v_face_color;
     
-    // Highlight selected layer with a gentle pulse
+    // Highlight selected layer with a constant brightness boost
     if (v_is_selected > 0.5) {
-        float pulse = (sin(u_time * 5.0) * 0.5 + 0.5) * 0.2;
-        color += vec3(pulse);
+        color *= 1.3; // Boost overall brightness
+        color += vec3(0.1); // Add a subtle white tint to make stickers pop
     }
     
     // Ambient
