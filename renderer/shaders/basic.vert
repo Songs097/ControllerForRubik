@@ -10,10 +10,12 @@ layout (location = 9) in vec3 in_color_u;
 layout (location = 10) in vec3 in_color_d;
 layout (location = 11) in vec3 in_color_r;
 layout (location = 12) in vec3 in_color_l;
+layout (location = 13) in float in_is_selected;
 
 out vec3 v_normal;
 out vec3 v_position;
 out vec3 v_face_color;
+out float v_is_selected;
 
 uniform mat4 m_proj;
 uniform mat4 m_view;
@@ -24,6 +26,7 @@ void main() {
     
     v_position = world_pos.xyz;
     v_normal = normalize(mat3(transpose(inverse(in_model_matrix))) * in_normal);
+    v_is_selected = in_is_selected;
     
     int idx = int(in_face_idx);
     if (idx == -1) v_face_color = vec3(0.05, 0.05, 0.05);

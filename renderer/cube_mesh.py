@@ -131,6 +131,7 @@ class CubeMesh:
         # Initial positions for 27 sub-cubes (3x3x3)
         self.instance_matrices = np.zeros((27, 16), dtype='f4')
         self.instance_colors = np.zeros((27, 6, 3), dtype='f4') # 27 pieces, 6 faces, RGB
+        self.instance_selection = np.zeros(27, dtype='f4') # 0 = normal, 1 = selected
         
         # Premium Rubik's Colors (Softer, less saturated)
         color_map = {
@@ -165,6 +166,7 @@ class CubeMesh:
         
         self.instance_vbo = self.ctx.buffer(self.instance_matrices)
         self.color_vbo = self.ctx.buffer(self.instance_colors)
+        self.selection_vbo = self.ctx.buffer(self.instance_selection)
         
         self.vao = self.ctx.vertex_array(
             self.program,
@@ -172,9 +174,18 @@ class CubeMesh:
                 (self.vbo, '3f 3f 1f', 'in_position', 'in_normal', 'in_face_idx'),
                 (self.instance_vbo, '16f /i', 'in_model_matrix'),
                 (self.color_vbo, '3f 3f 3f 3f 3f 3f /i', 
-                 'in_color_f', 'in_color_b', 'in_color_u', 'in_color_d', 'in_color_r', 'in_color_l')
+                 'in_color_f', 'in_color_b', 'in_color_u', 'in_color_d', 'in_color_r', 'in_color_l'),
+                (self.selection_vbo, '1f /i', 'in_is_selected')
             ]
         )
+
+    def update_selection(self, selected_indices: List[int]):
+        """Updates which pieces should flash based on current selection."""
+        self.instance_selection.fill(0.0)
+        for idx in selected_indices:
+            if 0 <= idx < 27:
+                self.instance_selection[idx] = 1.0
+        self.selection_vbo.write(self.instance_selection)
 
     def get_face_indices(self, face: str) -> List[int]:
         """Returns the indices of the 9 sub-cubes currently at a specific face position."""

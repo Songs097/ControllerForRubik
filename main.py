@@ -64,6 +64,10 @@ def main():
         # Update Input
         input_router.update(delta_time)
         
+        # Update Visual Selection (Flashing Effect)
+        selected_indices = cube_mesh.get_face_indices(input_router.selected_face)
+        cube_mesh.update_selection(selected_indices)
+        
         # Camera
         cam_move = input_router.get_camera_movement()
         theta += cam_move[0] * 100.0 * delta_time
@@ -114,6 +118,7 @@ def main():
         prog['m_proj'].write(m_proj.astype('f4'))
         prog['m_view'].write(m_view.astype('f4'))
         prog['view_pos'].value = view_pos
+        prog['u_time'].value = pygame.time.get_ticks() / 1000.0
         
         cube_mesh.render()
         
