@@ -3,11 +3,17 @@ import moderngl
 import numpy as np
 from pyrr import Matrix44, Vector3
 import sys
+import random
 from renderer.cube_mesh import CubeMesh
 from input.input_router import InputRouter
 from animation.animator import Animator
 from ui.hud import HUD
 from core.cube_state import CubeState
+
+def get_inverse_move(move: str) -> str:
+    if move.endswith("'"): return move[0]
+    if move.endswith("2"): return move
+    return move + "'"
 
 def main():
     # Initialize Pygame
@@ -33,7 +39,7 @@ def main():
     # Components
     cube_mesh = CubeMesh(ctx, prog)
     input_router = InputRouter()
-    animator = Animator(duration=0.3)
+    animator = Animator(duration=0.2) # Faster duration for better feel
     hud = HUD(screen)
     cube_logic = CubeState()
     
@@ -44,6 +50,11 @@ def main():
     theta, phi, radius = 45.0, 45.0, 10.0
     move_count = 0
     start_time = pygame.time.get_ticks()
+    
+    # History & Queue
+    move_history = []
+    history_idx = -1
+    command_queue = []
     
     clock = pygame.time.Clock()
     
@@ -78,9 +89,51 @@ def main():
         radius += input_router.get_zoom() * 5.0 * delta_time
         radius = max(5.0, min(20.0, radius))
         
-        # Handle Rotation Commands
+        # Handle Commands
         if not animator.is_animating:
-            move = input_router.get_rotation_command()
+            move = None
+            is_undo_redo_scramble = False
+            
+            # 1. Check Command Queue
+            if command_queue:
+                move = command_queue.pop(0)
+                is_undo_redo_scramble = True
+            
+            # 2. Check Input if queue empty
+            if not move:
+                move = input_router.get_rotation_command()
+                if move:
+                    # New manual move: clear redo stack
+                    move_history = move_history[:history_idx+1]
+                    move_history.append(move)
+                    history_idx += 1
+                
+                # Undo/Redo/Scramble
+                elif input_router.should_undo():
+                    if history_idx >= 0:
+                        move = get_inverse_move(move_history[history_idx])
+                        history_idx -= 1
+                        is_undo_redo_scramble = True
+                
+                elif input_router.should_redo():
+                    if history_idx < len(move_history) - 1:
+                        history_idx += 1
+                        move = move_history[history_idx]
+                        is_undo_redo_scramble = True
+                
+                elif input_router.should_scramble():
+                    faces = ['U', 'D', 'L', 'R', 'F', 'B']
+                    mods = ['', "'", '2']
+                    last_face = ''
+                    for _ in range(20):
+                        f = random.choice([x for x in faces if x != last_face])
+                        m = f + random.choice(mods)
+                        command_queue.append(m)
+                        # Add scramble moves to history so they can be undone
+                        move_history.append(m)
+                        history_idx += 1
+                        last_face = f
+            
             if move:
                 indices = cube_mesh.get_face_indices(move[0])
                 matrices = cube_mesh.get_matrices(indices)

@@ -72,3 +72,12 @@ class GamepadHandler:
             return rt - lt
         except pygame.error:
             return 0.0
+
+    def get_hat(self) -> tuple[int, int]:
+        """Returns (x, y) for the D-pad (hat)."""
+        if not self.joystick or self.joystick.get_numhats() == 0:
+            return 0, 0
+        try:
+            return self.joystick.get_hat(0)
+        except pygame.error:
+            return 0, 0

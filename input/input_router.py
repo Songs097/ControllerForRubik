@@ -13,11 +13,14 @@ class InputRouter:
         self.selected_face = 'U'
         self.faces = ['U', 'D', 'L', 'R', 'F', 'B']
         self._last_face_move = 0.0
+        self._last_discrete_action = 0.0
+        self._action_debounce = 0.2
 
     def update(self, dt: float):
         self.gamepad.update()
         self.keyboard.update()
         self._update_face_selection(dt)
+        self._last_discrete_action += dt
 
     def _update_face_selection(self, dt: float):
         # Gamepad Right Stick for face selection
@@ -66,3 +69,50 @@ class InputRouter:
             return self.selected_face
             
         return None
+
+    def should_undo(self) -> bool:
+        if self._last_discrete_action < self._action_debounce: return False
+        
+        # Gamepad: D-pad Left
+        hat_x, _ = self.gamepad.get_hat()
+        if hat_x == -1:
+            self._last_discrete_action = 0
+            return True
+            
+        # Keyboard: Left Arrow or Z
+        if self.keyboard.is_pressed(pygame.K_LEFT) or self.keyboard.is_pressed(pygame.K_z):
+            self._last_discrete_action = 0
+            return True
+            
+        return False
+
+    def should_redo(self) -> bool:
+        if self._last_discrete_action < self._action_debounce: return False
+        
+        # Gamepad: D-pad Right
+        hat_x, _ = self.gamepad.get_hat()
+        if hat_x == 1:
+            self._last_discrete_action = 0
+            return True
+            
+        # Keyboard: Right Arrow or Y
+        if self.keyboard.is_pressed(pygame.K_RIGHT) or self.keyboard.is_pressed(pygame.K_y):
+            self._last_discrete_action = 0
+            return True
+            
+        return False
+
+    def should_scramble(self) -> bool:
+        if self._last_discrete_action < self._action_debounce: return False
+        
+        # Gamepad: L3 (8) + R3 (9)
+        if self.gamepad.get_button_down(8) and self.gamepad.get_button_down(9):
+            self._last_discrete_action = 0
+            return True
+            
+        # Keyboard: R key
+        if self.keyboard.is_pressed(pygame.K_r):
+            self._last_discrete_action = 0
+            return True
+            
+        return False
