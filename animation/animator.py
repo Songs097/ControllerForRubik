@@ -64,12 +64,12 @@ class Animator:
         
         current_matrices = []
         for start_m in self.start_matrices:
-            # Physics logic: The layer rotates around the cube's center (origin)
-            # We apply the rotation to the start position/orientation of each piece
+            # Physics logic: The layer rotates around the cube's center (origin).
+            # To achieve this, we apply the rotation AFTER the piece's current transform.
+            # In pyrr (row-major), M_new = M_start @ M_rotation applies the rotation 
+            # in the global coordinate system (around the origin).
             m44 = Matrix44(start_m.reshape((4, 4)))
-            # ModelMatrix_new = Rotation_around_origin * ModelMatrix_start
-            # This ensures both position and orientation are rotated around the center
-            res = rot_mat @ m44
+            res = m44 @ rot_mat
             current_matrices.append(np.array(res.flatten()))
             
         if is_done:
