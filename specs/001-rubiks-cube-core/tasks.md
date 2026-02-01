@@ -7,8 +7,8 @@
 
 **Purpose**: Project initialization and environment configuration
 
-- [ ] T001 Initialize Python virtual environment and install dependencies (moderngl, pygame, numpy, pytest)
-- [ ] T002 [P] Create project directory structure (core/, renderer/, input/, animation/, ui/, tests/)
+- [x] T001 Initialize Python virtual environment and install dependencies (moderngl, pygame, numpy, pytest)
+- [x] T002 [P] Create project directory structure (core/, renderer/, input/, animation/, ui/, tests/)
 - [ ] T003 Configure pytest and project-wide linting (black/flake8)
 
 ---
@@ -17,12 +17,12 @@
 
 **Purpose**: Core logic and basic rendering context initialization
 
-- [ ] T004 Implement `core/cube_state.py` using a 6x9 matrix or 27-piece coordinate system for Singmaster rotation logic
-- [ ] T005 [P] Implement `rotate(face: str, clockwise: bool)` in `core/cube_state.py` supporting U/D/L/R/F/B and primes
-- [ ] T006 [P] Write pytest unit tests for `core/cube_state.py` validating rotations, `is_solved()`, and boundary cases (Target: 100% coverage)
+- [x] T004 Implement `core/cube_state.py` using a 6x9 matrix or 27-piece coordinate system for Singmaster rotation logic
+- [x] T005 [P] Implement `rotate(face: str, clockwise: bool)` in `core/cube_state.py` supporting U/D/L/R/F/B and primes
+- [x] T006 [P] Write pytest unit tests for `core/cube_state.py` validating rotations, `is_solved()`, and boundary cases (Target: 100% coverage)
 - [ ] T007 Implement `core/history_manager.py` with Command pattern for undo/redo (100 step limit, state delta optimization)
-- [ ] T008 Initialize pygame window with OPENGL|DOUBLEBUF (Version 3.3 Core Profile) in `renderer/opengl_renderer.py`
-- [ ] T009 [P] Implement base GLSL shaders in `renderer/shaders/` and ModernGL VAO/VBO for a single cube (BoxGeometry)
+- [x] T008 Initialize pygame window with OPENGL|DOUBLEBUF (Version 3.3 Core Profile) in `renderer/opengl_renderer.py`
+- [x] T009 [P] Implement base GLSL shaders in `renderer/shaders/` and ModernGL VAO/VBO for a single cube (BoxGeometry)
 
 **Checkpoint**: Core logic validated by tests; OpenGL window opens with a single rendered box.
 

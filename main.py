@@ -1,39 +1,22 @@
 import pygame
 import moderngl
 import numpy as np
-from pyrr import Matrix44
+from pyrr import Matrix44, Vector3
 import sys
-
-def get_cube_data():
-    # Vertices for a unit cube
-    # (x, y, z, r, g, b)
-    vertices = np.array([
-        -0.5, -0.5,  0.5,  1, 0, 0,
-         0.5, -0.5,  0.5,  0, 1, 0,
-         0.5,  0.5,  0.5,  0, 0, 1,
-        -0.5,  0.5,  0.5,  1, 1, 0,
-        -0.5, -0.5, -0.5,  1, 0, 1,
-         0.5, -0.5, -0.5,  0, 1, 1,
-         0.5,  0.5, -0.5,  1, 1, 1,
-        -0.5,  0.5, -0.5,  0, 0, 0,
-    ], dtype='f4')
-
-    indices = np.array([
-        0, 1, 2, 2, 3, 0, # Front
-        1, 5, 6, 6, 2, 1, # Right
-        5, 4, 7, 7, 6, 5, # Back
-        4, 0, 3, 3, 7, 4, # Left
-        3, 2, 6, 6, 7, 3, # Top
-        4, 5, 1, 1, 0, 4, # Bottom
-    ], dtype='i4')
-    
-    return vertices, indices
+from renderer.cube_mesh import CubeMesh
+from input.input_router import InputRouter
+from animation.animator import Animator
+from ui.hud import HUD
+from core.cube_state import CubeState
 
 def main():
     # Initialize Pygame
     pygame.init()
-    pygame.display.set_mode((1280, 720), pygame.OPENGL | pygame.DOUBLEBUF | pygame.RESIZABLE)
-    pygame.display.set_caption("Rubik's Cube Controller - Init Test")
+    pygame.joystick.init()
+    
+    win_size = (1280, 720)
+    screen = pygame.display.set_mode(win_size, pygame.OPENGL | pygame.DOUBLEBUF | pygame.RESIZABLE)
+    pygame.display.set_caption("Rubik's Cube Controller - 3x3 Pro")
     
     # Initialize ModernGL
     ctx = moderngl.create_context()
@@ -47,31 +30,26 @@ def main():
         
     prog = ctx.program(vertex_shader=vertex_shader, fragment_shader=fragment_shader)
     
-    # Buffers
-    vertices, indices = get_cube_data()
-    vbo = ctx.buffer(vertices)
-    ibo = ctx.buffer(indices)
+    # Components
+    cube_mesh = CubeMesh(ctx, prog)
+    input_router = InputRouter()
+    animator = Animator(duration=0.3)
+    hud = HUD(screen)
+    cube_logic = CubeState()
     
-    # VAO
-    vao = ctx.vertex_array(prog, [
-        (vbo, '3f 3f', 'in_position', 'in_color')
-    ], ibo)
+    # Uniforms Setup
+    prog['light_pos'].value = (10.0, 10.0, 10.0)
     
-    # Uniforms
-    m_proj = Matrix44.perspective_projection(45.0, 1280 / 720, 0.1, 100.0)
-    m_view = Matrix44.look_at(
-        (3.0, 3.0, 3.0), # Camera position
-        (0.0, 0.0, 0.0), # Look at
-        (0.0, 1.0, 0.0)  # Up vector
-    )
-    
-    prog['m_proj'].write(m_proj.astype('f4'))
-    prog['m_view'].write(m_view.astype('f4'))
+    # State
+    theta, phi, radius = 45.0, 45.0, 10.0
+    move_count = 0
+    start_time = pygame.time.get_ticks()
     
     clock = pygame.time.Clock()
-    angle = 0.0
     
     while True:
+        delta_time = clock.tick(60) / 1000.0
+        
         # Event handling
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -79,20 +57,75 @@ def main():
                 pygame.quit()
                 sys.exit()
             if event.type == pygame.VIDEORESIZE:
-                m_proj = Matrix44.perspective_projection(45.0, event.w / event.h, 0.1, 100.0)
+                win_size = (event.w, event.h)
+                m_proj = Matrix44.perspective_projection(45.0, win_size[0] / win_size[1], 0.1, 100.0)
                 prog['m_proj'].write(m_proj.astype('f4'))
 
-        # Update
-        angle += 1.0
-        m_model = Matrix44.from_y_rotation(np.radians(angle))
-        prog['m_model'].write(m_model.astype('f4'))
+        # Update Input
+        input_router.update(delta_time)
         
-        # Render
+        # Camera
+        cam_move = input_router.get_camera_movement()
+        theta += cam_move[0] * 100.0 * delta_time
+        phi += cam_move[1] * 100.0 * delta_time
+        phi = max(-89.9, min(89.9, phi))
+        
+        # Zoom
+        radius += input_router.get_zoom() * 5.0 * delta_time
+        radius = max(5.0, min(20.0, radius))
+        
+        # Handle Rotation Commands
+        if not animator.is_animating:
+            move = input_router.get_rotation_command()
+            if move:
+                indices = cube_mesh.get_face_indices(move[0])
+                matrices = cube_mesh.get_matrices(indices)
+                
+                def on_finished():
+                    nonlocal move_count, cube_logic
+                    try:
+                        move_count += 1
+                        cube_logic = cube_logic.rotate(move)
+                    except Exception as e:
+                        print(f"Logic Error: {e}")
+                
+                try:
+                    animator.start_animation(move, indices, matrices, on_finished)
+                except Exception as e:
+                    print(f"Animation Start Error: {e}")
+
+        # Update Animation
+        if animator.is_animating:
+            interp_matrices = animator.update(delta_time)
+            if interp_matrices is not None:
+                cube_mesh.set_matrices(animator.rotating_indices, interp_matrices)
+
+        # Rendering 3D
         ctx.clear(0.1, 0.1, 0.1)
-        vao.render()
+        
+        x = radius * np.cos(np.radians(phi)) * np.sin(np.radians(theta))
+        y = radius * np.sin(np.radians(phi))
+        z = radius * np.cos(np.radians(phi)) * np.cos(np.radians(theta))
+        view_pos = (x, y, z)
+        
+        m_view = Matrix44.look_at(view_pos, (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+        m_proj = Matrix44.perspective_projection(45.0, win_size[0] / win_size[1], 0.1, 100.0)
+        
+        prog['m_proj'].write(m_proj.astype('f4'))
+        prog['m_view'].write(m_view.astype('f4'))
+        prog['view_pos'].value = view_pos
+        
+        cube_mesh.render()
+        
+        # Rendering 2D HUD
+        hud.render(
+            selected_face=input_router.selected_face,
+            moves=move_count,
+            timer=(pygame.time.get_ticks() - start_time) / 1000.0,
+            controller_connected=input_router.gamepad.joystick is not None
+        )
         
         pygame.display.flip()
-        clock.tick(60)
 
 if __name__ == "__main__":
     main()
