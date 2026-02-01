@@ -26,7 +26,8 @@ void main() {
     v_normal = normalize(mat3(transpose(inverse(in_model_matrix))) * in_normal);
     
     int idx = int(in_face_idx);
-    if (idx == 0) v_face_color = in_color_u;
+    if (idx == -1) v_face_color = vec3(0.05, 0.05, 0.05);
+    else if (idx == 0) v_face_color = in_color_u;
     else if (idx == 1) v_face_color = in_color_d;
     else if (idx == 2) v_face_color = in_color_r;
     else if (idx == 3) v_face_color = in_color_l;

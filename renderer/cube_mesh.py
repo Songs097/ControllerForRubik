@@ -3,6 +3,11 @@ import moderngl
 from pyrr import Matrix44
 from typing import List
 
+def normalize(v):
+    norm = np.linalg.norm(v)
+    if norm == 0: return v
+    return v / norm
+
 class CubeMesh:
     """
     Manages the 3D geometry and instanced rendering for 27 sub-cubes.
@@ -30,71 +35,112 @@ class CubeMesh:
         self._init_instances()
 
     def _init_mesh(self):
-        # Vertex data: position (3f), normal (3f), face_index (1f)
-        # We use face_index to assign different colors to different faces in the shader
+        # We'll create a beveled cube mesh.
+        # This mesh has beveled edges and corners for a smoother look.
+        # r is the radius of the bevel.
+        size = 0.5
+        r = 0.08 
+        s = size - r
         
-        # Vertices for a unit cube with normals
-        # 6 faces * 4 vertices per face = 24 vertices
-        v = 0.5
-        vertices = np.array([
-            # Front (F) - Blue
-            -v, -v,  v,  0, 0, 1,  4,
-             v, -v,  v,  0, 0, 1,  4,
-             v,  v,  v,  0, 0, 1,  4,
-            -v,  v,  v,  0, 0, 1,  4,
-            # Back (B) - Green
-            -v, -v, -v,  0, 0,-1,  5,
-            -v,  v, -v,  0, 0,-1,  5,
-             v,  v, -v,  0, 0,-1,  5,
-             v, -v, -v,  0, 0,-1,  5,
-            # Top (U) - White
-            -v,  v, -v,  0, 1, 0,  0,
-            -v,  v,  v,  0, 1, 0,  0,
-             v,  v,  v,  0, 1, 0,  0,
-             v,  v, -v,  0, 1, 0,  0,
-            # Bottom (D) - Yellow
-            -v, -v, -v,  0,-1, 0,  1,
-             v, -v, -v,  0,-1, 0,  1,
-             v, -v,  v,  0,-1, 0,  1,
-            -v, -v,  v,  0,-1, 0,  1,
-            # Right (R) - Red
-             v, -v, -v,  1, 0, 0,  2,
-             v,  v, -v,  1, 0, 0,  2,
-             v,  v,  v,  1, 0, 0,  2,
-             v, -v,  v,  1, 0, 0,  2,
-            # Left (L) - Orange
-            -v, -v, -v, -1, 0, 0,  3,
-            -v, -v,  v, -1, 0, 0,  3,
-            -v,  v,  v, -1, 0, 0,  3,
-            -v,  v, -v, -1, 0, 0,  3,
-        ], dtype='f4')
+        # Vertex data: position (3f), normal (3f), face_index (1f)
+        vertices = []
+        
+        # Helper to add a quad
+        def add_quad(p1, p2, p3, p4, normal, face_idx):
+            vertices.extend([*p1, *normal, face_idx])
+            vertices.extend([*p2, *normal, face_idx])
+            vertices.extend([*p3, *normal, face_idx])
+            vertices.extend([*p1, *normal, face_idx])
+            vertices.extend([*p3, *normal, face_idx])
+            vertices.extend([*p4, *normal, face_idx])
 
-        indices = np.array([
-            0, 1, 2, 0, 2, 3,       # Front
-            4, 5, 6, 4, 6, 7,       # Back
-            8, 9, 10, 8, 10, 11,    # Top
-            12, 13, 14, 12, 14, 15, # Bottom
-            16, 17, 18, 16, 18, 19, # Right
-            20, 21, 22, 20, 22, 23, # Left
-        ], dtype='i4')
+        # 6 Main Faces (Stickers)
+        # Front (F) - Blue
+        add_quad([-s, -s, size], [s, -s, size], [s, s, size], [-s, s, size], [0, 0, 1], 4)
+        # Back (B) - Green
+        add_quad([-s, -s, -size], [-s, s, -size], [s, s, -size], [s, -s, -size], [0, 0, -1], 5)
+        # Top (U) - White
+        add_quad([-s, size, -s], [-s, size, s], [s, size, s], [s, size, -s], [0, 1, 0], 0)
+        # Bottom (D) - Yellow
+        add_quad([-s, -size, -s], [s, -size, -s], [s, -size, s], [-s, -size, s], [0, -1, 0], 1)
+        # Right (R) - Red
+        add_quad([size, -s, -s], [size, s, -s], [size, s, s], [size, -s, s], [1, 0, 0], 2)
+        # Left (L) - Orange
+        add_quad([-size, -s, -s], [-size, -s, s], [-size, s, s], [-size, s, -s], [-1, 0, 0], 3)
 
+        # 12 Beveled Edges (Black/Internal)
+        # These don't have stickers, they are part of the piece body
+        # For simplicity, we assign face_idx = -1 (Internal Black)
+        # We need to add them to the mesh so they are visible.
+        k = -1 # Internal/Bevel index (we'll handle this in shader or color map)
+        
+        # Front-Top
+        add_quad([-s, s, size], [s, s, size], [s, size, s], [-s, size, s], normalize([0, 1, 1]), k)
+        # Front-Bottom
+        add_quad([-s, -size, s], [s, -size, s], [s, -s, size], [-s, -s, size], normalize([0, -1, 1]), k)
+        # Front-Left
+        add_quad([-size, -s, s], [-s, -s, size], [-s, s, size], [-size, s, s], normalize([-1, 0, 1]), k)
+        # Front-Right
+        add_quad([s, -s, size], [size, -s, s], [size, s, s], [s, s, size], normalize([1, 0, 1]), k)
+        
+        # Back-Top
+        add_quad([-s, size, -size], [s, size, -size], [s, s, -size], [-s, s, -size], normalize([0, 1, -1]), k)
+        # Back-Bottom
+        add_quad([-s, -s, -size], [s, -s, -size], [s, -size, -size], [-s, -size, -size], normalize([0, -1, -1]), k)
+        # Back-Left
+        add_quad([-size, s, -s], [-s, s, -size], [-s, -s, -size], [-size, -s, -s], normalize([-1, 0, -1]), k)
+        # Back-Right
+        add_quad([s, s, -size], [size, s, -s], [size, -s, -s], [s, -s, -size], normalize([1, 0, -1]), k)
+        
+        # Top-Left
+        add_quad([-size, size, -s], [-size, size, s], [-s, size, s], [-s, size, -s], normalize([-1, 1, 0]), k)
+        # Top-Right
+        add_quad([s, size, -s], [s, size, s], [size, size, s], [size, size, -s], normalize([1, 1, 0]), k)
+        # Bottom-Left
+        add_quad([-size, -size, -s], [-s, -size, -s], [-s, -size, s], [-size, -size, s], normalize([-1, -1, 0]), k)
+        # Bottom-Right
+        add_quad([s, -size, -s], [size, -size, -s], [size, -size, s], [s, -size, s], normalize([1, -1, 0]), k)
+
+        # 8 Beveled Corners (Triangle quads for simplicity)
+        # F-U-L
+        add_quad([-s, s, size], [-s, size, s], [-size, size, s], [-size, s, s], normalize([-1, 1, 1]), k) # Corner is actually a small face
+        # F-U-R
+        add_quad([s, size, s], [s, s, size], [size, s, s], [size, size, s], normalize([1, 1, 1]), k)
+        # F-D-L
+        add_quad([-size, -size, s], [-s, -size, s], [-s, -s, size], [-size, -s, s], normalize([-1, -1, 1]), k)
+        # F-D-R
+        add_quad([s, -size, s], [size, -size, s], [size, -s, s], [s, -s, size], normalize([1, -1, 1]), k)
+        
+        # B-U-L
+        add_quad([-size, size, -s], [-s, size, -s], [-s, s, -size], [-size, s, -s], normalize([-1, 1, -1]), k)
+        # B-U-R
+        add_quad([s, size, -s], [size, size, -s], [size, s, -s], [s, s, -size], normalize([1, 1, -1]), k)
+        # B-D-L
+        add_quad([-size, -s, -s], [-s, -s, -size], [-s, -size, -size], [-size, -size, -s], normalize([-1, -1, -1]), k)
+        # B-D-R
+        add_quad([s, -s, -size], [size, -s, -s], [size, -size, -s], [s, -size, -size], normalize([1, -1, -1]), k)
+
+        vertices = np.array(vertices, dtype='f4')
         self.vbo = self.ctx.buffer(vertices)
-        self.ibo = self.ctx.buffer(indices)
+        
+        # Since we use direct triangles in add_quad, we don't need an IBO or we can use a simple range
+        # But to keep it consistent with the VAO, let's just use the vertices directly
+        self.num_vertices = len(vertices) // 7 # 3 pos + 3 norm + 1 idx
 
     def _init_instances(self):
         # Initial positions for 27 sub-cubes (3x3x3)
         self.instance_matrices = np.zeros((27, 16), dtype='f4')
         self.instance_colors = np.zeros((27, 6, 3), dtype='f4') # 27 pieces, 6 faces, RGB
         
-        # Standard Rubik's Colors (RGB)
+        # Premium Rubik's Colors (Softer, less saturated)
         color_map = {
-            0: (1.0, 1.0, 1.0), # White (U)
-            1: (1.0, 1.0, 0.0), # Yellow (D)
-            2: (1.0, 0.0, 0.0), # Red (R)
-            3: (1.0, 0.5, 0.0), # Orange (L)
-            4: (0.0, 0.0, 1.0), # Blue (F)
-            5: (0.0, 1.0, 0.0), # Green (B)
-            'K': (0.1, 0.1, 0.1) # Internal Black
+            0: (0.95, 0.95, 0.95), # White (U) - Off-white
+            1: (0.90, 0.85, 0.10), # Yellow (D) - Golden yellow
+            2: (0.80, 0.10, 0.10), # Red (R) - Deep red
+            3: (0.90, 0.45, 0.05), # Orange (L) - Warm orange
+            4: (0.10, 0.35, 0.80), # Blue (F) - Royal blue
+            5: (0.15, 0.65, 0.15), # Green (B) - Forest green
+            'K': (0.05, 0.05, 0.05) # Internal Black - Near black
         }
         
         idx = 0
@@ -127,8 +173,7 @@ class CubeMesh:
                 (self.instance_vbo, '16f /i', 'in_model_matrix'),
                 (self.color_vbo, '3f 3f 3f 3f 3f 3f /i', 
                  'in_color_f', 'in_color_b', 'in_color_u', 'in_color_d', 'in_color_r', 'in_color_l')
-            ],
-            self.ibo
+            ]
         )
 
     def get_face_indices(self, face: str) -> List[int]:
@@ -159,4 +204,4 @@ class CubeMesh:
         self.instance_vbo.write(self.instance_matrices)
 
     def render(self):
-        self.vao.render(instances=27)
+        self.vao.render(vertices=self.num_vertices, instances=27)
